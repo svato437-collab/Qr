@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="QR Генератор">
+    <title>QR Генератор</title>
+    <style>
+        :root { --bg: #000; --card: #1c1c1e; --accent: #0a84ff; --text: #fff; --gray: #8e8e93; }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg); color: var(--text); margin: 0;
+            padding: 20px; display: flex; flex-direction: column;
+            align-items: center; min-height: 100vh;
+        }
+        .card {
+            background: var(--card); border-radius: 20px; padding: 20px;
+            width: 100%; max-width: 400px; margin-bottom: 16px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+        }
+        h1 { font-size: 22px; text-align: center; margin: 0 0 20px; }
+        label { display: block; margin: 0 0 8px; font-size: 14px; color: var(--gray); }
+        input {
+            width: 100%; padding: 14px; background: #2c2c2e;
+            border: 1px solid #3a3a3c; border-radius: 12px;
+            color: #fff; font-size: 16px; margin-bottom: 16px;
+        }
+        input:focus { outline: none; border-color: var(--accent); }
+        button {
+            width: 100%; padding: 15px; background: var(--accent);
+            color: #fff; border: none; border-radius: 12px;
+            font-size: 17px; font-weight: 600; cursor: pointer;
+        }
+        button:active { opacity: 0.8; }
+        #qrWrap {
+            background: #fff; border-radius: 16px; padding: 16px;
+            margin-top: 20px; display: none; text-align: center;
+        }
+        #qrWrap canvas {
+            width: 100%; max-width: 280px; height: auto; display: block;
+            margin: 0 auto; image-rendering: pixelated;
+        }
+        #qrText {
+            color: #333; font-size: 12px; word-break: break-all;
+            margin-top: 12px; padding: 0 8px;
+        }
+        .actions { display: none; gap: 10px; margin-top: 16px; }
+        .actions button { flex: 1; font-size: 15px; padding: 12px; }
+        .btn-save { background: #30d158; }
+        .btn-share { background: #5e5ce6; }
+        .hint { font-size: 12px; color: var(--gray); text-align: center; margin-top: 16px; }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <h1>🔗 QR по ссылке</h1>
+        <label for="urlInput">Вставьте ссылку</label>
+        <input type="url" id="urlInput" placeholder="https://example.com" value="https://" inputmode="url" autocomplete="off">
+        <button onclick="generateQR()">Создать QR-код</button>
+
+        <div id="qrWrap">
+            <canvas id="qrCanvas"></canvas>
+            <div id="qrText"></div>
+        </div>
+
+        <div class="actions" id="actions">
+            <button class="btn-save" onclick="saveQR()">💾 Сохранить</button>
+            <button class="btn-share" onclick="shareQR()">📤 Поделиться</button>
+        </div>
+    </div>
+
+    <div class="hint">Добавьте на экран «Домой» через Safari → Поделиться</div>
+
+    <!-- QRCode.js через CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+    <script>
+        let currentUrl = '';
+
+        function generateQR() {
+            const url = document.getElementById('urlInput').value.trim();
+            if (!url || url === 'https://') {
+                alert('Введите ссылку');
+                return;
+            }
+            currentUrl = url;
+
+            const canvas = document.getElementById('qrCanvas');
+            QRCode.toCanvas(canvas, url, {
+                width: 560,
+                margin: 2,
+                color: { dark: '#000000', light: '#ffffff' },
+                errorCorrectionLevel: 'H'
+            }, function (err) {
+                if (err) { alert('Ошибка: ' + err); return; }
+                document.getElementById('qrWrap').style.display = 'block';
+                document.getElementById('qrText').textContent = url;
+                document.getElementById('actions').style.display = 'flex';
+                window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+            });
+        }
+
+        function saveQR() {
+            const canvas = document.getElementById('qrCanvas');
+            const link = document.createElement('a');
+            link.download = 'qr-code.png';
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        }
+
+        async function shareQR() {
+            const canvas = document.getElementById('qrCanvas');
+            canvas.toBlob(async (blob) => {
+                const file = new File([blob], 'qr-code.png', { type: 'image/png' });
+                if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+                    try {
+                        await navigator.share({
+                            files: [file],
+                            title: 'QR-код',
+                            text: currentUrl
+                        });
+                    } catch (e) {
+                        if (e.name !== 'AbortError') alert('Не удалось поделиться');
+                    }
+                } else {
+                    // fallback — скачать
+                    saveQR();
+                    alert('Сохранено в файлы. Поделиться можно из приложения «Фото» или «Файлы».');
+                }
+            }, 'image/png');
+        }
+    </script>
+</body>
+</html>
